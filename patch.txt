@@ -1,0 +1,18 @@
+cd qr-tool
+
+# Ubuntu/Debian：安装二维码识别需要的 ZBar 原生库
+sudo apt-get update
+sudo apt-get install -y libzbar0
+
+# 建议使用独立虚拟环境
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt pyinstaller
+
+# 打包，并把 Flask 页面模板一起放进去
+pyinstaller --clean --noconfirm --onefile \
+  --add-data "templates:templates" \
+  --name qr-tool app.py
+
+# 运行
+./dist/qr-tool
