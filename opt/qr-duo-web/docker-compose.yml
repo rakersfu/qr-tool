@@ -1,0 +1,16 @@
+services:
+  qr-extractor:
+    build: .
+    image: qr-extractor:latest
+    container_name: qr-extractor
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    #如果需要重新使用index.html,可以选择挂载，不用重建容器
+    #volumes:
+      #- ./templates:/app/templates:ro
+    # 如需限制资源可打开：
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 512M
