@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二维码工具箱</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; padding: 40px 16px 80px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: #f4f6fb; color: #1f2937; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  .sub { margin: 0 0 20px; color: #6b7280; font-size: 14px; }
+
+  /* ---------- Tabs ---------- */
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab {
+    flex: 1 1 0; padding: 11px 14px; border: 1px solid #e5e7eb; border-radius: 12px;
+    background: #fff; color: #4b5563; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .16s;
+  }
+  .tab:hover { border-color: #c7d2fe; color: #1d4ed8; }
+  .tab.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+  /* ---------- 上传区 ---------- */
+  .drop-zone {
+    background: #fff; border: 2px dashed #cbd5e1; border-radius: 16px;
+    padding: 44px 20px; text-align: center; cursor: pointer;
+    transition: border-color .18s, background .18s;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: #2563eb; background: #eff6ff; }
+  .dz-icon { font-size: 30px; line-height: 1; color: #2563eb; margin-bottom: 12px; }
+  .drop-zone p { margin: 6px 0; font-size: 14px; }
+  .hint { color: #9ca3af; font-size: 12px !important; }
+
+  /* ---------- 通用卡片 ---------- */
+  .card {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 16px;
+    padding: 16px; margin-top: 16px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+  }
+  .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .card-title {
+    flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .badge { flex: 0 0 auto; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+  .badge-wait { background: #f1f5f9; color: #64748b; }
+  .badge-ok   { background: #dcfce7; color: #15803d; }
+  .badge-warn { background: #fef3c7; color: #b45309; }
+  .badge-err  { background: #fee2e2; color: #b91c1c; }
+
+  .card-body {
+    display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    gap: 16px; align-items: start;
+  }
+  @media (max-width: 680px) { .card-body { grid-template-columns: 1fr; } }
+
+  /* ---------- 识别：预览图 + 定位框 ---------- */
+  .preview { position: relative; border-radius: 10px; overflow: hidden; background: #f1f5f9; line-height: 0; }
+  .preview img { display: block; width: 100%; height: auto; }
+  .overlay { position: absolute; inset: 0; }
+  .box {
+    position: absolute; border: 2px solid #ef4444; border-radius: 4px;
+    background: rgba(239, 68, 68, .08);
+  }
+  .box-tag {
+    position: absolute; top: -9px; right: -9px; width: 18px; height: 18px;
+    border-radius: 50%; background: #ef4444; color: #fff;
+    font-size: 11px; font-weight: 600; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .content { min-width: 0; }
+  .muted { color: #6b7280; font-size: 14px; margin: 0; }
+  .msg-err { color: #b91c1c; font-size: 14px; margin: 0; }
+
+  .code-item {
+    border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px;
+    margin-bottom: 10px; background: #fafafa;
+  }
+  .code-item:last-child { margin-bottom: 0; }
+  .code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .code-label { font-size: 12px; color: #6b7280; font-weight: 600; }
+
+  .code-text {
+    margin: 8px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.55; white-space: pre-wrap;
+    word-break: break-word; color: #111827;
+  }
+
+  /* ---------- 生成表单 ---------- */
+  .field-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; }
+  textarea, select {
+    width: 100%; border: 1px solid #d1d5db; border-radius: 10px;
+    padding: 10px 12px; font-size: 14px; font-family: inherit;
+    color: #111827; background: #fff; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { resize: vertical; min-height: 76px; line-height: 1.55; }
+  textarea:focus, select:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+
+  .gen-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; }
+  .gen-controls > div { flex: 1 1 130px; min-width: 110px; }
+
+  /* ---------- 按钮 ---------- */
+  .btn {
+    border: 1px solid #d1d5db; background: #fff; border-radius: 8px;
+    padding: 5px 12px; font-size: 12px; color: #374151; cursor: pointer;
+    transition: background .15s;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn-primary {
+    border: 1px solid #2563eb; background: #2563eb; color: #fff;
+    border-radius: 10px; padding: 10px 22px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background .15s; white-space: nowrap;
+  }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-primary:disabled { background: #93c5fd; border-color: #93c5fd; cursor: not-allowed; }
+
+  /* ---------- 生成结果 ---------- */
+  .gen-body {
+    display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: 20px; align-items: start;
+  }
+  @media (max-width: 680px) { .gen-body { grid-template-columns: 1fr; } }
+  .qr-preview {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+    padding: 12px; line-height: 0; text-align: center;
+  }
+  .qr-preview img {
+    display: block; width: 100%; height: auto; border-radius: 4px;
+    image-rendering: pixelated;   /* 放大时保持模块边缘锐利 */
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  /* ---------- 状态 ---------- */
+  .status { margin-top: 14px; font-size: 13px; min-height: 18px; }
+  .status-error { color: #dc2626; }
+  .status-info { color: #2563eb; }
+  .status-warn { color: #b45309; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>二维码工具箱</h1>
+  <p class="sub">图片识别 · 链接生成</p>
+
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="scan">图片 → 文字</button>
+    <button type="button" class="tab" data-tab="gen">链接 → 二维码</button>
+  </nav>
+
+  <!-- ================= 面板一：识别 ================= -->
+  <section id="panel-scan">
+    <div id="dropZone" class="drop-zone" role="button" tabindex="0">
+      <input id="fileInput" type="file" accept="image/*" multiple hidden>
+      <div class="dz-icon">⬆</div>
+      <p><strong>点击选择图片</strong> 或拖拽到此处</p>
+      <p class="hint">支持 PNG / JPG / BMP / GIF / WEBP 等，单次请求不超过 20 MB</p>
+    </div>
+    <div id="status" class="status"></div>
+    <section id="results"></section>
+  </section>
+
+  <!-- ================= 面板二：生成 ================= -->
+  <section id="panel-gen" hidden>
+    <div class="card">
+      <label class="field-label" for="genText">内容 / 链接</label>
+      <textarea id="genText" rows="3"
+        placeholder="https://example.com"></textarea>
+
+      <div class="gen-controls">
+        <div>
+          <label class="field-label" for="genSize">目标尺寸</label>
+          <select id="genSize">
+            <option value="180">180 px</option>
+            <option value="240">240 px</option>
+            <option value="320" selected>320 px</option>
+            <option value="480">480 px</option>
+            <option value="640">640 px</option>
+            <option value="1024">1024 px</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="genEc">纠错等级</label>
+          <select id="genEc">
+            <option value="L">L（7%，容错最低）</option>
+            <option value="M" selected>M（15%，推荐）</option>
+            <option value="Q">Q（25%）</option>
+            <option value="H">H（30%，最抗污损）</option>
+          </select>
+        </div>
+        <button type="button" id="genBtn" class="btn-primary">生成二维码</button>
+      </div>
+
+      <div id="genStatus" class="status"></div>
+    </div>
+
+    <div id="genResult" class="card" hidden>
+      <div class="gen-body">
+        <div class="qr-preview"><img id="qrImg" alt="生成的二维码"></div>
+        <div>
+          <p class="muted" id="qrMeta"></p>
+          <div class="btn-row">
+            <button type="button" id="downloadBtn" class="btn">下载 PNG</button>
+            <button type="button" id="copyContentBtn" class="btn">复制内容</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ==================== 通用工具 ==================== */
+async function copyText(text, btn) {
+  const label = btn.textContent;
+  const restore = () => { btn.textContent = label; };
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text || '');
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text || '';
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.append(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    btn.textContent = '已复制';
+    setTimeout(restore, 1500);
+  } catch (_) {
+    btn.textContent = '复制失败';
+    setTimeout(restore, 1500);
+  }
+}
+
+/* ==================== Tab 切换 ==================== */
+const tabs = Array.from(document.querySelectorAll('.tab'));
+const panels = {
+  scan: document.getElementById('panel-scan'),
+  gen:  document.getElementById('panel-gen'),
+};
+
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    const name = tab.dataset.tab;
+    tabs.forEach(t => t.classList.toggle('active', t === tab));
+    Object.entries(panels).forEach(([key, el]) => { el.hidden = key !== name; });
+  });
+});
+
+/* ==================== 面板一：识别 ==================== */
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const resultsEl = document.getElementById('results');
+const statusEl  = document.getElementById('status');
+
+function setStatus(message, kind) {
+  statusEl.textContent = message || '';
+  statusEl.className = 'status' + (message ? ` status-${kind || 'info'}` : '');
+}
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+});
+
+fileInput.addEventListener('change', () => {
+  const files = Array.from(fileInput.files);
+  fileInput.value = '';
+  if (files.length) handleFiles(files);
+});
+
+['dragenter', 'dragover'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); })
+);
+['dragleave', 'drop'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); })
+);
+dropZone.addEventListener('drop', e => {
+  const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+  if (files.length) handleFiles(files);
+  else setStatus('请拖入图片文件。', 'warn');
+});
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+async function handleFiles(files) {
+  setStatus(`正在解析 ${files.length} 张图片…`, 'info');
+
+  const cards = files.map(createCard);
+  cards.slice().reverse().forEach(c => resultsEl.prepend(c.el));
+
+  const fd = new FormData();
+  files.forEach(f => fd.append('files', f));
+
+  let payload = null;
+  try {
+    // 相对路径：/qrweb/ 下自动变成 /qrweb/api/scan
+    const resp = await fetch('api/scan', { method: 'POST', body: fd });
+    try { payload = await resp.json(); } catch (_) { /* 非 JSON 响应 */ }
+    if (!resp.ok) {
+      throw new Error(
+        (payload && payload.error) ||
+        (resp.status === 413 ? '文件过大，超过 20 MB 限制' : `请求失败 (HTTP ${resp.status})`)
+      );
+    }
+    if (!payload || !Array.isArray(payload.results)) throw new Error('服务端返回数据格式异常');
+  } catch (err) {
+    setStatus(err.message, 'error');
+    cards.forEach(c => renderScanError(c, err.message));
+    return;
+  }
+
+  payload.results.forEach((r, i) => { if (cards[i]) renderScanResult(cards[i], r); });
+  setStatus('');
+}
+
+function createCard(file) {
+  const el = document.createElement('article');
+  el.className = 'card';
+
+  const head = document.createElement('div');
+  head.className = 'card-head';
+
+  const title = document.createElement('span');
+  title.className = 'card-title';
+  title.textContent = file.name;
+  title.title = file.name;
+
+  const badge = document.createElement('span');
+  badge.className = 'badge badge-wait';
+  badge.textContent = '解析中…';
+
+  head.append(title, badge);
+
+  const body = document.createElement('div');
+  body.className = 'card-body';
+
+  const preview = document.createElement('div');
+  preview.className = 'preview';
+
+  const img = document.createElement('img');
+  img.alt = file.name;
+  const objUrl = URL.createObjectURL(file);
+  img.src = objUrl;
+  img.addEventListener('load', () => URL.revokeObjectURL(objUrl), { once: true });
+
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+
+  preview.append(img, overlay);
+
+  const content = document.createElement('div');
+  content.className = 'content';
+  const loading = document.createElement('p');
+  loading.className = 'muted';
+  loading.textContent = '正在解析…';
+  content.append(loading);
+
+  body.append(preview, content);
+  el.append(head, body);
+
+  return { el, badge, overlay, content };
+}
+
+function renderScanError(card, message) {
+  card.badge.className = 'badge badge-err';
+  card.badge.textContent = '失败';
+  card.content.innerHTML = '';
+  const p = document.createElement('p');
+  p.className = 'msg-err';
+  p.textContent = message;
+  card.content.append(p);
+}
+
+function renderScanResult(card, r) {
+  if (r.error) { renderScanError(card, r.error); return; }
+
+  card.content.innerHTML = '';
+  card.overlay.innerHTML = '';
+
+  const codes = Array.isArray(r.codes) ? r.codes : [];
+  if (!codes.length) {
+    card.badge.className = 'badge badge-warn';
+    card.badge.textContent = '未检测到';
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = '这张图片里没有识别到二维码，可以换一张更清晰的图片再试。';
+    card.content.append(p);
+    return;
+  }
+
+  card.badge.className = 'badge badge-ok';
+  card.badge.textContent = `识别到 ${codes.length} 个`;
+
+  const w = r.width || 0;
+  const h = r.height || 0;
+
+  codes.forEach((code, idx) => {
+    if (w > 0 && h > 0 && code.rect) {
+      const box = document.createElement('div');
+      box.className = 'box';
+      box.style.left   = `${(code.rect.left   / w) * 100}%`;
+      box.style.top    = `${(code.rect.top    / h) * 100}%`;
+      box.style.width  = `${(code.rect.width  / w) * 100}%`;
+      box.style.height = `${(code.rect.height / h) * 100}%`;
+
+      const tag = document.createElement('span');
+      tag.className = 'box-tag';
+      tag.textContent = String(idx + 1);
+      box.append(tag);
+
+      card.overlay.append(box);
+    }
+
+    const item = document.createElement('div');
+    item.className = 'code-item';
+
+    const head = document.createElement('div');
+    head.className = 'code-head';
+
+    const label = document.createElement('span');
+    label.className = 'code-label';
+    label.textContent = `二维码 ${idx + 1}`;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn';
+    btn.textContent = '复制';
+    btn.addEventListener('click', () => copyText(code.data, btn));
+
+    head.append(label, btn);
+
+    const text = document.createElement('pre');
+    text.className = 'code-text';
+    text.textContent = code.data || '(空内容)';
+
+    item.append(head, text);
+    card.content.append(item);
+  });
+}
+
+/* ==================== 面板二：生成 ==================== */
+const genText   = document.getElementById('genText');
+const genSize   = document.getElementById('genSize');
+const genEc     = document.getElementById('genEc');
+const genBtn    = document.getElementById('genBtn');
+const genStatus = document.getElementById('genStatus');
+const genResult = document.getElementById('genResult');
+const qrImg     = document.getElementById('qrImg');
+const qrMeta    = document.getElementById('qrMeta');
+
+let currentContent = '';
+
+function setGenStatus(message, kind) {
+  genStatus.textContent = message || '';
+  genStatus.className = 'status' + (message ? ` status-${kind || 'info'}` : '');
+}
+
+genBtn.addEventListener('click', generateQR);
+genText.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); generateQR(); }
+});
+
+async function generateQR() {
+  const text = genText.value.trim();
+  if (!text) { setGenStatus('请先输入要生成二维码的内容', 'warn'); return; }
+
+  genBtn.disabled = true;
+  setGenStatus('生成中…', 'info');
+
+  try {
+    const resp = await fetch('api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        size: Number(genSize.value),
+        ec: genEc.value,
+      }),
+    });
+
+    let payload = null;
+    try { payload = await resp.json(); } catch (_) { /* 忽略 */ }
+    if (!resp.ok) throw new Error((payload && payload.error) || `请求失败 (HTTP ${resp.status})`);
+    if (!payload || !payload.png_base64) throw new Error('服务端返回数据格式异常');
+
+    currentContent = payload.text || text;
+    qrImg.src = 'data:image/png;base64,' + payload.png_base64;
+    qrMeta.textContent =
+      `实际尺寸 ${payload.width}×${payload.height} px · 纠错等级 ${payload.ec}`;
+
+    genResult.hidden = false;
+    setGenStatus('');
+  } catch (err) {
+    genResult.hidden = true;
+    setGenStatus(err.message, 'error');
+  } finally {
+    genBtn.disabled = false;
+  }
+}
+
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  if (!qrImg.src) return;
+  const a = document.createElement('a');
+  a.href = qrImg.src;
+  a.download = `qrcode-${Date.now()}.png`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+});
+
+document.getElementById('copyContentBtn').addEventListener('click', e => {
+  copyText(currentContent, e.currentTarget);
+});
+</script>
+</body>
+</html>
