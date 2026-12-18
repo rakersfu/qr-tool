@@ -1,0 +1,15 @@
+[Unit]
+Description=QR Tool Service
+After=network.target
+
+[Service]
+# 注意：路径必须是你当前目录的绝对路径
+WorkingDirectory=/opt/qr-tool
+ExecStart=/opt/qr-tool/dist/qr-tool
+Restart=always
+RestartSec=5
+# 可选：指定运行用户（默认是 root，建议改为普通用户更安全）
+# User=qruser
+
+[Install]
+WantedBy=multi-user.target
