@@ -1,0 +1,11 @@
+# 重载 systemd 配置
+sudo systemctl daemon-reload
+
+# 启动服务
+sudo systemctl start qr-tool
+
+# 设置开机自启
+sudo systemctl enable qr-tool
+
+# 查看服务状态
+sudo systemctl status qr-tool
