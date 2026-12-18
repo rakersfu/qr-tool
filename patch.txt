@@ -16,3 +16,14 @@ pyinstaller --clean --noconfirm --onefile \
 
 # 运行
 ./dist/qr-tool
+
+
+dist/qr-tool 是 PyInstaller 的单文件程序，Python 运行时和 Python 包已打进去；目标机上不用创建虚拟环境，也不用执行 pip install。
+这个程序的二维码识别依赖系统原生库 ZBar。目标机上需要安装它：
+sudo apt update
+sudo apt install -y libzbar0
+然后把 dist/qr-tool 拷过去运行：
+chmod +x qr-tool
+./qr-tool
+注意，系统架构 ARM64 AMD64要分开构建，并且系统环境要兼容。若启动时报缺少共享库，可以在目标机检查：
+ldd ./qr-tool | grep "not found"
